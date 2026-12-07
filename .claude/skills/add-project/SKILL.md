@@ -1,93 +1,133 @@
 ---
 name: add-project
-description: Onboard a repository into this workspace by cloning it under projects, verifying setup, and writing a project skill. Use when adding a codebase, manuscript, or knowledge repository.
+description: Onboard a new codebase, manuscript, or knowledge doc into projects/. Decide placement, clone, build it, and write a project skill capturing setup, usage, and gotchas. Use when given a git URL for a new project that should live under projects/.
+user-invocable: true
+disable-model-invocation: false
 ---
 
-# Add Project
+# add-project
 
-Turn a repository URL into a local project with enough recorded knowledge for
-another person or session to set it up from scratch.
+Meta-skill for onboarding a new project. Given a git URL, decide where it
+lives under `projects/<project>/<resource>/`, clone it, build it, and write
+(or extend) a project skill.
 
-## Choose placement
+## Layout
 
-Read the workspace guidance. Inspect existing projects and project skills for a
-related topic. Use `projects/<project>/<resource>/`: the project is a topic and
-the resource is a repository. A single-resource project can repeat the name.
-Code and a related manuscript share a project and its skill.
+The pattern is `projects/<project>/<resource>/` where:
 
-State the chosen location. Follow placement already authorized by the user;
-ask only when the choice is ambiguous or changes an existing project layout.
+- **project** — a topic name. May contain multiple resources.
+- **resource** — a codebase, a manuscript, or a knowledge doc.
 
-## Clone and inspect
+A single-resource project repeats the name (`projects/tennisbot/tennisbot/`). A
+multi-resource project groups siblings under one topic: a codebase and its paper,
+a monorepo and its supporting repos, a manuscript and its infra.
 
-Clone the supplied URL into that location. If it already exists, inspect its
-remote and status before reusing it. Do not overwrite files or reset local work.
-Inspect README, repository instructions, dependency manifests, lockfiles,
-submodule declarations, and environment examples before running setup.
+`projects/` is gitignored at the workspace level. Each resource may be its own git repo.
 
-Fetch the current remote default branch. If source edits are needed, use a
-branch and separate worktree from that remote branch, following workspace
-guidance. Keep the canonical clone as the stable location in setup docs.
+## Input
 
-## Set up and verify
+A single git URL. Code repos, manuscript LaTeX repos, knowledge docs all follow this convention. Collaborators come from conversation context.
 
-Follow the repository's supported setup commands. Use uv for Python environments.
-Honor pinned versions and lockfiles. Do not assume a language, build tool, cloud
-provider, or data store from another project.
+## Workflow
 
-Run the documented build or a small, meaningful smoke check. Record the exact
-checks and results. If access, dependencies, or data prevent verification,
-describe what is blocked and how to resolve it. Do not invent a passing result
-or treat a missing optional service as a reason to skip independent setup.
+### 1. Decide placement
 
-Record required environment variable names and how to obtain access, never
-credential values. Keep data and generated outputs in their documented locations.
+Pick one of:
 
-## Write the project skill
+- **Add a resource to an existing project** — search `projects/` and `.claude/skills/` for an adjacent topic (paper sibling for an existing codebase, follow-up work, shared collaborators). The new resource joins the existing project skill rather than getting its own.
+- **New project** — when the topic is new. Project name = topic, not repo. Resource path becomes `projects/<topic>/<repo>/`.
 
-Create or update `.claude/skills/<project>/SKILL.md` at the workspace root.
-Its name matches the project. Use a specific description containing the repo
-names and tasks that should trigger it. Include only relevant sections:
+State the inferred placement and confirm with the user before cloning.
+
+### 2. Clone
+
+```bash
+mkdir -p projects/<project>
+cd projects/<project>
+git clone <url>                      # or `git clone --recurse-submodules <url>` if .gitmodules exists
+```
+
+### 3. Explore and build
+
+Keep the workspace and cloned code outside iCloud (normally `~/workspace`).
+Selected directories containing non-text documents, such as slide decks, posters,
+and paperwork, can live under `~/Documents/WorkspaceAssets/` with directory links
+into the local project. Do not link individual files. Keep text-only plans and
+notes committed in the private wiki. Use
+`bootstrap/document-links.json` for the selected paths and document
+`python3 bootstrap/link_documents.py <project> --apply` in that project's skill.
+Run it after cloning. The helper skips unavailable iCloud Documents targets and
+refuses to replace local files. Select assets explicitly; do not sync scratch,
+Git repositories, environments, credentials, or reproducible datasets this way.
+
+Read the repo before running anything: `README.md`, dep manifests, `.python-version`, `.gitmodules`, `.env.example`.
+
+For Python projects: `uv venv` (with `--python <version>` if pinned), activate, `uv pip install -e .` or `-r requirements.txt`. **Never use system pip or `python -m venv`.**
+
+Run any verification the README mentions. Capture every error encountered as a candidate gotcha.
+
+### 4. Write the skill
+
+**Skill name = project name** (so all resources of one project share one skill).
+
+Path: `.claude/skills/<project>/SKILL.md`.
+
+If the project has many resources and one skill would be unwieldy, use the
+umbrella pattern: keep `<project>/SKILL.md` as a light router carrying the
+frontmatter, the resource map, and a "read this one when" line per resource, and
+put the per-resource detail in `<project>/<resource>/SKILL.md` with no
+frontmatter. Only the umbrella is discoverable and `/`-invocable; sub-docs are
+reached by reading their path, so the umbrella must name those paths.
+
+Template:
 
 ```markdown
 ---
 name: <project>
-description: <What this project does and when to use this skill.>
+description: <one paragraph; specific enough to trigger the skill when relevant. Mention collaborators if relevant.>
+user-invocable: true
+disable-model-invocation: false
 ---
 
-# <Project>
+# <Project Name>
 
-<Purpose and the context needed to work on it.>
+<1–3 sentences: what the project is and why it exists.>
 
-## Resources
+- **Resources:**
+  - <repo url> → `projects/<project>/<resource>/` (codebase | manuscript | knowledge doc)
+  - <repo url> → `projects/<project>/<resource>/`
+- **Submodules (if any):** <name> → <url> (branch `<branch>`)
+- **Collaborators:** <names>
+- **External:** <papers, dashboards, web viz>
 
-- <Repository URL>: projects/<project>/<resource>/
+## Clone & Setup (new machine)
 
-## Setup
+<Concrete copy-pasteable commands. If fully covered by the project README, write "See project README.md" and only document additional steps (env vars, credentials, data sync).>
 
-<Clone commands and a link to the repository README. Add only setup details
-that the README does not cover, including access and data requirements.>
+## Usage
 
-## Usage and checks
-
-<Entry points and commands that verify the setup.>
+<Document obvious entry points: CLI commands, scripts, notebooks. Skip entirely for reference-only projects.>
 
 ## Gotchas
 
-<Observed pitfalls and recovery steps. Omit this section if none are known.>
+<Bullet every non-obvious thing: Python version pins, submodule branches, install order dependencies, env vars with silent failure modes, flaky tests. Explain WHY, not just what.>
 ```
 
-For a large multi-resource project, keep the main skill as a short router. Put
-resource-specific instructions in sibling subdirectories with no frontmatter.
-Link each file and say when to read it. Do not create a router for a small skill.
+Manuscript-only or review repos: setup is usually `pdflatex main.tex` or similar. Drop the Usage section.
 
-## Finish
+### 5. Check discoverability
 
-Check that the recorded paths and links exist, the skill is available through
-both shared skill paths, and setup can be followed without the current chat.
-Keep persistent instructions about current behavior. Put run-specific evidence
-in commits, task notes, or the final report.
+There is no project index in CLAUDE.md — the skill's `description` is how the
+project gets found, so it carries the whole burden. Make it specific enough to
+trigger on the terms the user will actually say (repo names, tool names,
+collaborator names, the task, not just the topic).
 
-Report the location, setup result, affected files, and any blockers. The cloned
-project stays ignored by the workspace. Commit workspace guidance and project
-source in their respective repositories, following the user's commit policy.
+Only touch CLAUDE.md if the project changes a workspace-level convention.
+
+## Conventions
+
+- `uv` for every Python venv. Never `pip`, never `python -m venv`.
+- Skill name = project name. Paper + code under one project share one skill.
+- `projects/` is gitignored at the workspace level — the cloned repo isn't committed back to the workspace. Setup must always be reproducible from the skill alone.
+- Document setup issues as gotchas the moment they happen. They're easy to forget once the project is running.
+- Don't invent gotchas. If setup was uneventful, the Gotchas section can be empty or omitted.

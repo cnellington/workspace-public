@@ -1,144 +1,126 @@
-# Workspace
+# workspace
 
-A workspace for people who work with AI agents across several projects. Keep
-shared working rules and project setup knowledge in one Git repository. Keep
-each project's code, documents, and history in its own repository.
+Caleb's personal workspace. Clone, install prerequisites, and pick which
+projects to set up.
 
-Two skills connect the workflow: Add Project makes a repository usable from a
-fresh machine. Improve turns lessons from real work into better instructions
-for the next session.
+AGENTS.md is the shared workspace guidance for Codex and Claude Code. CLAUDE.md
+is a relative symlink to it. Edit AGENTS.md; keep the symlink instead of a second
+copy.
 
-```mermaid
-flowchart LR
-    A[Repository URL] --> B[Add Project]
-    B --> C[Local project and setup skill]
-    C --> D[Work and verify]
-    D --> E[Improve]
-    E --> F[Shared rules and project docs]
-    F --> D
-```
+## First-time install
 
-## Start your workspace
-
-You need Git and either Claude Code or Codex. Install your chosen agent using
-its [Claude Code setup guide](https://code.claude.com/docs/en/setup) or
-[Codex guide](https://developers.openai.com/codex/quickstart/).
-Install project tools when a project needs them. Python projects use
-[uv](https://docs.astral.sh/uv/getting-started/installation/).
-
-This layout uses relative symbolic links. Use macOS, Linux, or WSL with Git
-symlink support. Native Windows checkouts need symlink support enabled before
-cloning; WSL is the simpler starting point.
-
-1. Select Use this template on GitHub and create your own repository.
-   Choose a private repository if it will hold private project context.
-   While the source template is private, only people with access can use it.
-2. Clone your new repository to a local folder outside a cloud-sync directory.
-   Replace YOUR-ACCOUNT below with your account name and use the repository
-   name you chose.
+### 1. Prerequisites
 
 ```bash
-git clone https://github.com/YOUR-ACCOUNT/workspace.git
-cd workspace
+# uv (Python env manager — used by every workspace project)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Claude Code (native installer)
+curl -fsSL https://claude.ai/install.sh | bash
+
+# Node.js + npm
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.4/install.sh | bash
+export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh"
+nvm install 24
 ```
 
-3. Open this folder in your agent, or start its CLI here:
+Email and task workflows use the connected Gmail and Notion MCP integrations.
+
+### 2. Clone
+
+```bash
+git clone git@github.com:cnellington/workspace.git "$HOME/workspace"
+cd "$HOME/workspace"
+```
+
+### 2a. Configure git identity (if not already set globally)
+
+```bash
+git config --global user.name 'cnellington'
+git config --global user.email 'caleb.n.ellington@gmail.com'
+```
+
+### 3. Set up projects
+
+`projects/` is gitignored — each project is cloned and configured separately
+via its skill. Start a Claude session inside `workspace/`:
 
 ```bash
 claude
 ```
 
-Or:
+Then invoke the skill for any project you want active. Each documents its own
+setup:
+
+- `/checker-charlie` — automatic-baselines (bio-ML benchmark + paper)
+- `/contextualized-virtual-screening` — LINCS L1000 + paper
+- `/context-review` — Manubot review article
+- `/phd-thesis` — dissertation and defense materials
+- `/infrastructure` — GCE dev VM and infra tooling
+- `/playground` — static web-game arcade on GitHub Pages
+- `/tennisbot` — tennis court reservation bot
+- `/wiki` — personal knowledge wiki
+
+## Adding a new project
+
+```
+/add-project <git-url>
+```
+
+Decides placement under `projects/<project>/<resource>/`, clones, builds,
+and writes a project skill.
+
+## Local code and synced documents
+
+Keep the workspace outside Desktop, Documents, and iCloud Drive. Git repositories,
+worktrees, environments, caches, and generated datasets stay local. GitHub stores
+committed and pushed code; local edits, untracked files, and stashes still need a
+backup. Project data uses the storage service documented in its skill.
+
+Selected directories containing non-text documents, such as slides, paperwork,
+and posters, live under `~/Documents/WorkspaceAssets/`, using the same relative
+paths as this workspace. Link directories only, never individual files. Keep
+text-only plans and notes committed in the private wiki. The selected directories
+are recorded in `bootstrap/document-links.json`. Scratch stays entirely local;
+select any material to preserve manually before deleting it.
+
+After cloning a project, preview its document links from the workspace root:
 
 ```bash
-codex
+python3 bootstrap/link_documents.py phd-thesis
 ```
 
-4. Ask the agent to help you customize [AGENTS.md](AGENTS.md). Set your preferred
-   communication style, project checks, and commit and review policy.
-5. Add a project with its repository URL. The agent will clone it, check its
-   documented setup, and write a project skill.
+If the preview shows the intended paths, create the links:
 
-In Claude Code:
-
-```text
-/add-project https://github.com/YOUR-ACCOUNT/YOUR-PROJECT.git
+```bash
+python3 bootstrap/link_documents.py phd-thesis --apply
 ```
 
-In Codex:
+The other configured project is `virtual-screening`. Wiki notes live in its Git
+repository and do not use document links. The helper
+checks that Documents is the Mac's iCloud Documents folder. It skips missing
+directories, rejects individual file targets, and never replaces an existing
+file, folder, or different link. It does
+not upload, download, move, or delete documents. On machines without iCloud,
+code setup can continue; obtain required documents from a backup separately.
+An existing link does not prove that its target has finished uploading.
 
-```text
-$add-project https://github.com/YOUR-ACCOUNT/YOUR-PROJECT.git
-```
+Keep these machine-specific links out of project commits. When selecting
+another document folder, move its real contents into WorkspaceAssets, add its
+relative path to the manifest, and update the relevant project skill. Do not
+include repositories, environments, caches, or credentials in that selection.
 
-At the end of useful work, run `/improve` in Claude Code or `$improve` in Codex.
-Review the resulting diff before committing it. Commit and push changes in the
-repository that owns them: workspace guidance here, project changes there.
+## Shared skills
 
-## What belongs where
+`.claude/skills/` is the single source for workspace skills. `.agents/skills`
+is a relative symlink to that directory so Codex and Claude Code read the same
+files. Edit skills in the shared directory; do not replace the symlink with a
+copy or run a text conversion over the skills. Product-specific commands and
+paths must retain their actual names.
 
-```text
-workspace/
-├── AGENTS.md                       Shared working rules
-├── CLAUDE.md -> AGENTS.md           Same rules for Claude Code
-├── .claude/skills/
-│   ├── add-project/SKILL.md         Onboard a repository
-│   ├── improve/SKILL.md             Learn from a session
-│   └── <project>/SKILL.md           Setup and context you add
-├── .agents/skills -> ../.claude/skills
-├── projects/                       Ignored; independent repositories
-│   └── <project>/<resource>/
-└── scratch/                        Ignored; temporary local work
-```
-
-A project is a topic. A resource is a codebase, manuscript, or knowledge
-repository within that topic. A project with one resource can use
-`projects/weather/weather/`. A project with code and a paper can use
-`projects/weather/model/` and `projects/weather/paper/`.
-
-The project skill records repository URLs, setup, checks, entry points, and
-observed gotchas. Cloning this workspace does not clone its projects. Use their
-skills to restore the projects you need. There is no separate project index to
-keep in sync.
-
-## Shared instructions and skills
-
-Edit AGENTS.md and the files under .claude/skills. Keep the symbolic links so
-Claude Code and Codex read the same source. Start the agent at the workspace
-root when you need workspace skills; a session opened inside an independent
-project repository may not discover the outer workspace.
-
-Add Project can be selected automatically for a matching request. Improve
-runs only when requested. Its Claude frontmatter and Codex invocation policy
-preserve that choice. See the official
-[Claude skills guide](https://code.claude.com/docs/en/skills) and
-[Codex skills guide](https://developers.openai.com/codex/skills/) for discovery
-and invocation behavior.
-
-## Make it yours
-
-Keep general preferences in AGENTS.md, project context in a project skill,
-and setup that all contributors need in the project's own README. Add new
-skills when real work reveals a repeatable workflow. Keep machine-specific
-credentials and settings outside tracked files.
-
-The ignore rules exclude project clones, scratch work, local settings, and
-common environment files. They are not a secret scanner. Check staged changes
-before every commit. Store large data and non-text assets in the storage system
-documented by each project. Ignored files and unpushed commits still need backups.
-
-This template does not grant broad tool permissions or require a particular
-cloud account, editor configuration, or project language.
-
-## Contribute
-
-Keep changes small and usable from a fresh clone. Check that both symbolic
-links resolve, instructions agree, and examples do not depend on local paths or
-private services. Verify changed setup commands before describing them as tested.
-Use a branch and pull request for changes to the shared template.
-
-## License
-
-[MIT](LICENSE). The license covers this template, not repositories you clone
-under projects.
-A portable workspace template with shared guidance and Add Project and Improve skills for Claude Code and Codex.
+Explicit-only workflows live in the same directory as other skills. The
+`improve` skill reviews the current session and updates workspace guidance.
+Invoke it with `/improve` in Claude Code, or `$improve` (also available through
+`/skills`) in Codex. Its `SKILL.md` sets `disable-model-invocation: true` for
+Claude Code. In `agents/openai.yaml`, `allow_implicit_invocation: false` under
+`policy` does the same for Codex. Neither tool selects it automatically.
